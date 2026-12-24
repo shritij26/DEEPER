@@ -1,0 +1,510 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum UserRole {
+  USER
+  ADMIN
+}
+
+enum Difficulty {
+  EASY
+  MEDIUM
+  HARD
+}
+
+enum UnrecognizedStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum ValidationStatus {
+  EXACT
+  ALIAS
+  CORRECTED
+  INVALID
+  AMBIGUOUS
+  SKIPPED
+  DUPLICATE
+}
+
+enum AliasType {
+  SYNONYM
+  ABBREVIATION
+  SPELLING_VARIANT
+  SCIENTIFIC
+  COLLOQUIAL
+  LOCALIZED
+}
+
+enum RarityTier {
+  COMMON
+  UNCOMMON
+  RARE
+  VERY_RARE
+  DEEP_CUT
+  LEGENDARY
+}
+
+enum VerificationStatus {
+  PENDING
+  VERIFIED
+  REJECTED
+}
+
+enum GameMode {
+  DAILY
+  MULTIPLAYER
+}
+
+enum RoomStatus {
+  WAITING
+  IN_PROGRESS
+  FINISHED
+  CANCELLED
+}
+
+enum SessionStatus {
+  WAITING
+  ACTIVE
+  COMPLETED
+  CANCELLED
+}
+
+enum RoundStatus {
+  PENDING
+  ACTIVE
+  SCORING
+  COMPLETED
+}
+
+enum ParticipationStatus {
+  IN_PROGRESS
+  COMPLETED
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  username     String   @unique
+  passwordHash String
+  role         UserRole @default(USER)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  profile             Profile?
+  dailyParticipations DailyParticipation[]
+  hostedRooms         GameRoom[]           @relation("HostedRooms")
+  roomMemberships     RoomPlayer[]
+  submissions         Submission[]
+  scores              Score[]
+  achievements        UserAchievement[]
+  gameHistory         GameHistory[]
+
+  @@index([createdAt])
+}
+
+model Profile {
+  id             String   @id @default(cuid())
+  userId         String   @unique
+  displayName    String
+  avatarId       String   @default("orbit-violet")
+  xp             Int      @default(0)
+  level          Int      @default(1)
+  currentStreak  Int      @default(0)
+  longestStreak  Int      @default(0)
+  lastDailyDate  String?
+  totalGames     Int      @default(0)
+  totalWins      Int      @default(0)
+  totalCorrect   Int      @default(0)
+  totalAnswers   Int      @default(0)
+  totalRaritySum Float    @default(0)
+  highestScore   Int      @default(0)
+  highestRarity  Float    @default(0)
+  updatedAt      DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([xp(sort: Desc)])
+  @@index([totalWins(sort: Desc)])
+  @@index([updatedAt])
+}
+
+// Hierarchical Category taxonomy (e.g., Animals -> Mammals -> Endangered Mammals)
+model Category {
+  id               String   @id @default(cuid())
+  name             String
+  slug             String   @unique
+  parentCategoryId String?
+  description      String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  parent   Category?  @relation("CategoryHierarchy", fields: [parentCategoryId], references: [id], onDelete: SetNull)
+  children Category[] @relation("CategoryHierarchy")
+
+  questions    Question[] @relation("QuestionCategory")
+  subQuestions Question[] @relation("QuestionSubcategory")
+
+  @@index([parentCategoryId])
+  @@index([name])
+}
+
+model Question {
+  id              String     @id @default(cuid())
+  prompt          String
+  category        String
+  categoryId      String?
+  subcategoryId   String?
+  difficulty      Difficulty @default(MEDIUM)
+  answerType      String     @default("OPEN_ENDED")
+  validationRules Json       @default("{}")
+  isActive        Boolean    @default(true)
+  isDailyEligible Boolean    @default(true)
+  rarityVersion   String     @default("v2-intrinsic")
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+
+  categoryRef    Category? @relation("QuestionCategory", fields: [categoryId], references: [id], onDelete: SetNull)
+  subcategoryRef Category? @relation("QuestionSubcategory", fields: [subcategoryId], references: [id], onDelete: SetNull)
+
+  // Normalized intrinsic rarity engine relations
+  questionAnswers QuestionAnswer[]
+
+  // Legacy AcceptedAnswer kept for seamless backward compatibility with admin tools
+  acceptedAnswers     AcceptedAnswer[]
+  unrecognizedAnswers UnrecognizedAnswer[]
+  gameRounds          GameRound[]
+  submissions         Submission[]
+
+  @@index([category, isActive])
+  @@index([categoryId, isActive])
+  @@index([subcategoryId, isActive])
+  @@index([isActive, isDailyEligible])
+  @@index([isActive, createdAt])
+}
+
+// Global deduplicated entity dictionary (shared across questions)
+model CanonicalAnswer {
+  id                 String             @id @default(cuid())
+  canonicalName      String
+  normalizedName     String             @unique
+  description        String?
+  factualMetadata    Json               @default("{}")
+  verificationStatus VerificationStatus @default(VERIFIED)
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+
+  aliases         AnswerAlias[]
+  questionAnswers QuestionAnswer[]
+  submissions     Submission[]
+
+  @@index([normalizedName])
+  @@index([verificationStatus])
+}
+
+// Normalized indexed aliases mapped to a canonical entity
+model AnswerAlias {
+  id                String    @id @default(cuid())
+  canonicalAnswerId String
+  alias             String
+  normalizedAlias   String
+  aliasType         AliasType @default(SYNONYM)
+  confidence        Float     @default(1.0)
+  isVerified        Boolean   @default(true)
+  createdAt         DateTime  @default(now())
+
+  canonicalAnswer CanonicalAnswer @relation(fields: [canonicalAnswerId], references: [id], onDelete: Cascade)
+
+  @@unique([canonicalAnswerId, normalizedAlias])
+  @@index([normalizedAlias])
+  @@index([canonicalAnswerId, isVerified])
+}
+
+// Question-specific intrinsic rarity mapping (same entity can differ per question!)
+model QuestionAnswer {
+  id                   String     @id @default(cuid())
+  questionId           String
+  canonicalAnswerId    String
+  intrinsicRarityScore Float      @default(10)
+  rarityTier           RarityTier @default(COMMON)
+  pointValue           Int        @default(10)
+  rarityExplanation    String?
+  sourceReference      String?
+  rarityVersion        String     @default("v2-intrinsic")
+  isVerified           Boolean    @default(true)
+  // Optional factor breakdown for auditing & admin tuning
+  familiarityScore     Float?
+  prevalenceScore      Float?
+  specificityScore     Float?
+  geographicScore      Float?
+  obscurityScore       Float?
+  createdAt            DateTime   @default(now())
+  updatedAt            DateTime   @updatedAt
+
+  question        Question        @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  canonicalAnswer CanonicalAnswer @relation(fields: [canonicalAnswerId], references: [id], onDelete: Cascade)
+
+  @@unique([questionId, canonicalAnswerId])
+  @@index([questionId, isVerified])
+  @@index([questionId, rarityTier])
+  @@index([canonicalAnswerId])
+}
+
+// Kept for backward compatibility with existing admin endpoints
+model AcceptedAnswer {
+  id             String   @id @default(cuid())
+  questionId     String
+  normalizedText String
+  displayText    String
+  aliases        String[] @default([])
+  baselineWeight Float    @default(1.0)
+  createdAt      DateTime @default(now())
+
+  question    Question     @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  submissions Submission[]
+
+  @@unique([questionId, normalizedText])
+  @@index([questionId])
+}
+
+model UnrecognizedAnswer {
+  id             String             @id @default(cuid())
+  questionId     String
+  rawText        String
+  normalizedText String
+  hitCount       Int                @default(1)
+  status         UnrecognizedStatus @default(PENDING)
+  reviewedAt     DateTime?
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+
+  question Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@unique([questionId, normalizedText])
+  @@index([status, hitCount(sort: Desc)])
+}
+
+model DailyChallenge {
+  id          String   @id @default(cuid())
+  dateKey     String   @unique
+  questionIds String[]
+  createdAt   DateTime @default(now())
+
+  participations DailyParticipation[]
+  sessions       GameSession[]
+
+  @@index([dateKey])
+}
+
+model DailyParticipation {
+  id            String              @id @default(cuid())
+  challengeId   String
+  userId        String
+  sessionId     String              @unique
+  status        ParticipationStatus @default(IN_PROGRESS)
+  totalScore    Int                 @default(0)
+  averageRarity Float               @default(0)
+  correctCount  Int                 @default(0)
+  xpEarned      Int                 @default(0)
+  startedAt     DateTime            @default(now())
+  completedAt   DateTime?
+
+  challenge DailyChallenge @relation(fields: [challengeId], references: [id], onDelete: Cascade)
+  user      User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  session   GameSession    @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@unique([challengeId, userId])
+  @@index([challengeId, totalScore(sort: Desc)])
+  @@index([userId, startedAt(sort: Desc)])
+}
+
+model GameRoom {
+  id               String     @id @default(cuid())
+  code             String     @unique
+  name             String
+  hostId           String
+  passwordHash     String?
+  maxPlayers       Int        @default(5)
+  roundCount       Int        @default(5)
+  roundDurationSec Int        @default(25)
+  status           RoomStatus @default(WAITING)
+  createdAt        DateTime   @default(now())
+  updatedAt        DateTime   @updatedAt
+
+  host    User         @relation("HostedRooms", fields: [hostId], references: [id], onDelete: Cascade)
+  players RoomPlayer[]
+  session GameSession?
+
+  @@index([status, createdAt(sort: Desc)])
+  @@index([hostId])
+}
+
+model RoomPlayer {
+  id          String    @id @default(cuid())
+  roomId      String
+  userId      String
+  displayName String
+  isReady     Boolean   @default(false)
+  isHost      Boolean   @default(false)
+  isConnected Boolean   @default(true)
+  joinedAt    DateTime  @default(now())
+  leftAt      DateTime?
+
+  room GameRoom @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  user User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([roomId, userId])
+  @@index([roomId, leftAt])
+}
+
+model GameSession {
+  id                 String        @id @default(cuid())
+  mode               GameMode
+  roomId             String?       @unique
+  dailyChallengeId   String?
+  status             SessionStatus @default(WAITING)
+  currentRoundNumber Int           @default(1)
+  totalRounds        Int           @default(7)
+  roundDurationSec   Int           @default(25)
+  finalDepth         Int           @default(0)
+  startedAt          DateTime      @default(now())
+  completedAt        DateTime?
+
+  room               GameRoom?           @relation(fields: [roomId], references: [id], onDelete: SetNull)
+  dailyChallenge     DailyChallenge?     @relation(fields: [dailyChallengeId], references: [id], onDelete: SetNull)
+  dailyParticipation DailyParticipation?
+  rounds             GameRound[]
+  scores             Score[]
+  history            GameHistory[]
+
+  @@index([mode, status])
+  @@index([dailyChallengeId])
+}
+
+model GameRound {
+  id          String      @id @default(cuid())
+  sessionId   String
+  roundNumber Int
+  questionId  String
+  status      RoundStatus @default(PENDING)
+  startedAt   DateTime?
+  endsAt      DateTime?
+  completedAt DateTime?
+
+  session     GameSession  @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  question    Question     @relation(fields: [questionId], references: [id], onDelete: Restrict)
+  submissions Submission[]
+
+  @@unique([sessionId, roundNumber])
+  @@index([status, endsAt])
+}
+
+model Submission {
+  id                   String           @id @default(cuid())
+  roundId              String
+  questionId           String
+  userId               String
+  rawAnswer            String
+  normalizedAnswer     String
+  acceptedAnswerId     String?
+  canonicalAnswerId    String?
+  wasCorrected         Boolean          @default(false)
+  correctionConfidence Float?
+  validationStatus     ValidationStatus @default(INVALID)
+  rejectionReason      String?
+  rarityTier           RarityTier?
+  intrinsicPoints      Int              @default(0)
+  rarityVersion        String           @default("v2-intrinsic")
+  isValid              Boolean          @default(false)
+  isSkipped            Boolean          @default(false)
+  rarityScore          Float?
+  pointsEarned         Int?
+  submittedAt          DateTime         @default(now())
+
+  round           GameRound        @relation(fields: [roundId], references: [id], onDelete: Cascade)
+  question        Question         @relation(fields: [questionId], references: [id], onDelete: Restrict)
+  user            User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  acceptedAnswer  AcceptedAnswer?  @relation(fields: [acceptedAnswerId], references: [id], onDelete: SetNull)
+  canonicalAnswer CanonicalAnswer? @relation(fields: [canonicalAnswerId], references: [id], onDelete: SetNull)
+
+  @@unique([roundId, userId])
+  @@index([questionId, isValid, normalizedAnswer])
+  @@index([questionId, canonicalAnswerId])
+  @@index([roundId, isValid])
+  @@index([userId, submittedAt(sort: Desc)])
+}
+
+model Score {
+  id            String   @id @default(cuid())
+  sessionId     String
+  userId        String
+  totalPoints   Int      @default(0)
+  correctCount  Int      @default(0)
+  averageRarity Float    @default(0)
+  rank          Int      @default(1)
+  isWinner      Boolean  @default(false)
+  xpEarned      Int      @default(0)
+  updatedAt     DateTime @updatedAt
+
+  session GameSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  user    User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([sessionId, userId])
+  @@index([sessionId, totalPoints(sort: Desc)])
+}
+
+model Achievement {
+  id          String @id @default(cuid())
+  code        String @unique
+  name        String
+  description String
+  icon        String
+  xpReward    Int    @default(100)
+  criteria    Json   @default("{}")
+
+  users UserAchievement[]
+}
+
+model UserAchievement {
+  id            String   @id @default(cuid())
+  userId        String
+  achievementId String
+  unlockedAt    DateTime @default(now())
+
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  achievement Achievement @relation(fields: [achievementId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, achievementId])
+  @@index([userId, unlockedAt(sort: Desc)])
+}
+
+model GameHistory {
+  id            String   @id @default(cuid())
+  userId        String
+  sessionId     String
+  mode          GameMode
+  score         Int
+  averageRarity Float
+  correctCount  Int
+  totalRounds   Int
+  rank          Int      @default(1)
+  isWinner      Boolean  @default(false)
+  xpEarned      Int      @default(0)
+  playedAt      DateTime @default(now())
+
+  user    User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  session GameSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, sessionId])
+  @@index([userId, playedAt(sort: Desc)])
+  @@index([playedAt(sort: Desc)])
+  @@index([mode, playedAt(sort: Desc)])
+}

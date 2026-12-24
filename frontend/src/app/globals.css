@@ -1,0 +1,325 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --sky-top: #6aa4db;
+  --sky-bottom: #cbe3f5;
+  --gold-accent: #f7c948;
+  --cyan-accent: #4be1f2;
+  --panel-bg: rgba(15, 20, 32, 0.93);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background: rgba(247, 201, 72, 0.35);
+  color: #fff;
+}
+
+/* Crisp retro CRT scanline overlay (very light, keeps art punchy!) */
+.crt-scanlines {
+  background-image: repeating-linear-gradient(
+    0deg,
+    rgba(0, 8, 18, 0.04) 0px,
+    rgba(0, 8, 18, 0.04) 1px,
+    transparent 1px,
+    transparent 3px
+  );
+  opacity: 0.6;
+}
+
+/* Bold golden pixel-mountain wordmark matching Underground Expedition vibe */
+.pixel-wordmark {
+  color: #ffd859;
+  text-shadow:
+    -3px 0 0 #1f1712,
+    3px 0 0 #1f1712,
+    0 -3px 0 #1f1712,
+    0 3px 0 #1f1712,
+    0 6px 0 #8a4b08,
+    0 9px 18px rgba(10, 12, 20, 0.55);
+  letter-spacing: 0.1em;
+}
+
+.pixel-wordmark-sm {
+  color: #ffd859;
+  text-shadow:
+    -1.5px 0 0 #1b140d,
+    1.5px 0 0 #1b140d,
+    0 2px 0 #92400e;
+  letter-spacing: 0.08em;
+}
+
+/* Pixel-notched dark stone/slate card */
+.pixel-panel {
+  background: rgba(14, 18, 29, 0.93);
+  border: 2px solid rgba(148, 173, 202, 0.28);
+  box-shadow:
+    0 12px 30px rgba(0, 0, 0, 0.5),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  clip-path: polygon(
+    8px 0%, calc(100% - 8px) 0%,
+    100% 8px, 100% calc(100% - 8px),
+    calc(100% - 8px) 100%, 8px 100%,
+    0% calc(100% - 8px), 0% 8px
+  );
+}
+
+.pixel-panel-cyan {
+  background: rgba(13, 18, 30, 0.94);
+  border: 2px solid #f7c948;
+  box-shadow:
+    0 0 24px rgba(247, 201, 72, 0.22),
+    inset 0 0 14px rgba(247, 201, 72, 0.06);
+}
+
+/* Gold-bordered BEGIN DESCENT primary button */
+.pixel-btn-gold {
+  background: #10141f;
+  color: #fff6d6;
+  border: 2.5px solid #f7c948;
+  box-shadow:
+    0 0 20px rgba(247, 201, 72, 0.3),
+    inset 0 0 14px rgba(247, 201, 72, 0.08);
+  transition: transform 140ms ease, box-shadow 180ms ease, background-color 180ms ease;
+}
+
+.pixel-btn-gold:hover {
+  background: #1b1f2e;
+  box-shadow: 0 0 30px rgba(247, 201, 72, 0.5);
+  transform: translateY(-2px);
+}
+
+.pixel-btn-gold:active {
+  transform: translateY(1px);
+}
+
+/* Cyan secondary arcade button (EXPEDITION PARTY & secondary nav) */
+.pixel-btn-cyan {
+  background: #101624;
+  color: #eef8fc;
+  border: 2px solid #4be1f2;
+  box-shadow:
+    0 0 16px rgba(75, 225, 242, 0.22),
+    inset 0 0 12px rgba(75, 225, 242, 0.07);
+  transition: transform 140ms ease, box-shadow 180ms ease, background-color 180ms ease;
+}
+
+.pixel-btn-cyan:hover {
+  background: #152236;
+  box-shadow: 0 0 24px rgba(75, 225, 242, 0.42);
+  transform: translateY(-2px);
+}
+
+.pixel-btn-coral {
+  background: #e59318;
+  color: #161004;
+  border: 2px solid #fde047;
+  box-shadow: 0 4px 0 #8a4b08, 0 0 18px rgba(247, 201, 72, 0.3);
+  transition: transform 120ms ease, filter 160ms ease;
+}
+
+.pixel-btn-coral:hover:not(:disabled) {
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+}
+
+.pixel-btn-coral:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #8a4b08;
+}
+
+.panel-surface {
+  background: rgba(14, 19, 31, 0.92);
+  border: 2px solid rgba(148, 173, 202, 0.22);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.4);
+}
+
+.panel-elevated {
+  background: rgba(14, 19, 31, 0.95);
+  border: 2px solid rgba(247, 201, 72, 0.48);
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.48), 0 0 22px rgba(247, 201, 72, 0.14);
+}
+
+/* Surface & Underground lightweight animations */
+@keyframes cloudDriftSlow {
+  from { transform: translateX(-18vw); }
+  to { transform: translateX(118vw); }
+}
+
+@keyframes flagFlutter {
+  0%, 100% { transform: scaleX(1) skewY(0deg); }
+  50% { transform: scaleX(0.86) skewY(-6deg); }
+}
+
+@keyframes lanternFlicker {
+  0%, 100% { opacity: 0.85; transform: scale(1); }
+  35% { opacity: 1; transform: scale(1.08); }
+  70% { opacity: 0.72; transform: scale(0.95); }
+}
+
+@keyframes dustFloat {
+  0% {
+    transform: translate3d(0, 0, 0);
+    opacity: 0;
+  }
+  20% { opacity: 0.8; }
+  85% { opacity: 0.55; }
+  100% {
+    transform: translate3d(18px, -78vh, 0);
+    opacity: 0;
+  }
+}
+
+@keyframes mineShaftDrop {
+  0% { transform: translateY(-20vh); opacity: 0; }
+  25% { opacity: 0.85; }
+  100% { transform: translateY(110vh); opacity: 0; }
+}
+
+@keyframes spinSlow {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.anim-cloud {
+  animation: cloudDriftSlow 74s linear infinite;
+}
+
+.anim-flag {
+  transform-origin: left center;
+  animation: flagFlutter 1.2s ease-in-out infinite;
+}
+
+.anim-lantern {
+  animation: lanternFlicker 2.1s ease-in-out infinite;
+}
+
+.anim-dust {
+  animation: dustFloat 14s linear infinite;
+}
+
+.anim-shaft-streak {
+  animation: mineShaftDrop 0.9s linear infinite;
+}
+
+.anim-spin-slow {
+  animation: spinSlow 24s linear infinite;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: #0b0f17;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(247, 201, 72, 0.3);
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(247, 201, 72, 0.55);
+}
+
+@keyframes birdFly {
+  0% { transform: translate3d(-8vw, 0px, 0); }
+  25% { transform: translate3d(20vw, -8px, 0); }
+  50% { transform: translate3d(52vw, 4px, 0); }
+  75% { transform: translate3d(82vw, -10px, 0); }
+  100% { transform: translate3d(112vw, -2px, 0); }
+}
+
+@keyframes sparkleTwinkle {
+  0%, 100% { opacity: 0.15; transform: scale(0.6) rotate(0deg); }
+  50% { opacity: 1; transform: scale(1.25) rotate(45deg); }
+}
+
+@keyframes emberRise {
+  0% { transform: translate3d(0, 0, 0) scale(1); opacity: 0; }
+  15% { opacity: 0.95; }
+  80% { opacity: 0.7; }
+  100% { transform: translate3d(22px, -85vh, 0) scale(0.4); opacity: 0; }
+}
+
+@keyframes sporeDrift {
+  0% { transform: translate3d(0, 0, 0); opacity: 0; }
+  25% { opacity: 0.9; transform: translate3d(18px, -22vh, 0); }
+  65% { opacity: 0.85; transform: translate3d(-16px, -52vh, 0); }
+  100% { opacity: 0; transform: translate3d(10px, -80vh, 0); }
+}
+
+@keyframes kenBurnsSlow {
+  0%, 100% { transform: scale(1.03) translate3d(0, 0, 0); }
+  50% { transform: scale(1.08) translate3d(-1%, -0.8%, 0); }
+}
+
+@keyframes smokePuff {
+  0% { transform: translate3d(0, 0, 0) scale(0.7); opacity: 0; }
+  25% { opacity: 0.6; }
+  100% { transform: translate3d(26px, -58px, 0) scale(1.65); opacity: 0; }
+}
+
+@keyframes pulseAura {
+  0%, 100% { opacity: 0.45; transform: scale(0.95); }
+  50% { opacity: 0.9; transform: scale(1.12); }
+}
+
+.anim-bird {
+  animation: birdFly 24s linear infinite;
+}
+
+.anim-sparkle {
+  animation: sparkleTwinkle 2.6s ease-in-out infinite;
+}
+
+.anim-ember {
+  animation: emberRise 4.2s ease-out infinite;
+}
+
+.anim-spore {
+  animation: sporeDrift 8.5s ease-in-out infinite;
+}
+
+.anim-kenburns {
+  animation: kenBurnsSlow 22s ease-in-out infinite;
+}
+
+.anim-smoke {
+  animation: smokePuff 4.5s ease-out infinite;
+}
+
+.anim-aura {
+  animation: pulseAura 3.4s ease-in-out infinite;
+}
+
+.pixel-art-img {
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .anim-cloud,
+  .anim-flag,
+  .anim-lantern,
+  .anim-dust,
+  .anim-shaft-streak,
+  .anim-spin-slow,
+  .anim-bird,
+  .anim-sparkle,
+  .anim-ember,
+  .anim-spore,
+  .anim-kenburns,
+  .anim-smoke,
+  .anim-aura {
+    animation: none !important;
+  }
+}

@@ -1,0 +1,27 @@
+# Dependencies
+node_modules/
+.pnp/
+.pnp.js
+
+# Builds & caches
+.next/
+out/
+dist/
+build/
+coverage/
+playwright-report/
+test-results/
+
+# Env files
+.env
+.env.local
+.env.*.local
+
+# Local dev DB & logs
+.local-pg/
+*.log
+npm-debug.log*
+
+# OS
+.DS_Store
+Thumbs.db
